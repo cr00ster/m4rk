@@ -2,6 +2,8 @@
 
 **A small, self-hosted whiteboard for planning integrations together.**
 
+![h0neyb0t drawing an integration flow on the m4rk collaborative whiteboard](assets/h0neyb0t-m4rk.png)
+
 ## Why I built m4rk
 
 I built m4rk because I needed a way to plan integrations with the people on both sides of a connection. I wanted us to draw the flow together, change it as we talked, and leave the call knowing what we still had to figure out.
