@@ -1,0 +1,12 @@
+__pycache__/
+/m4rk-starter.zip
+/custom/
+/local/
+/boards/
+node_modules/
+dist/
+core/apps/m4rk/public/fonts/
+.env*
+*.log
+.DS_Store
+.wrangler/

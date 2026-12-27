@@ -1,0 +1,1 @@
+Scope this plan to a sandbox pilot. Assume one app engineer, one backend engineer and one provider engineer. Require duplicate, timeout and rejection tests. Separate access approval time from engineering effort. Leave durations unknown if no estimate is defensible.

@@ -1,0 +1,44 @@
+START HERE.txt
+Start m4rk.cmd
+Start m4rk.command
+Start m4rk.sh
+core/LICENSE
+core/NOTICE
+core/bin/m4rk
+core/bridge/ai.mjs
+core/bridge/capture.mjs
+core/bridge/elements.mjs
+core/bridge/plan.mjs
+core/bridge/providers.mjs
+core/bridge/scene.mjs
+core/bridge/server.mjs
+core/bridge/symbols.mjs
+core/bridge/vendor/convert.mjs
+core/bridge/ws.mjs
+core/licenses/FONT-NOTICES.txt
+core/licenses/THIRD-PARTY-NOTICES.txt
+core/shared/estimate.mjs
+core/shared/flow.d.mts
+core/shared/flow.mjs
+core/shared/graph.mjs
+core/shared/layout.mjs
+core/shared/meeting.mjs
+core/shared/merge.d.ts
+core/shared/merge.mjs
+core/shared/metrics.mjs
+core/shared/routing.mjs
+core/shared/spec.d.ts
+core/shared/spec.mjs
+core/shared/symbols.mjs
+core/starter/defaults/network.json
+core/starter/defaults/planning/sandbox.md
+core/starter/defaults/profiles/example.md
+core/starter/defaults/prompts/review.md
+core/starter/defaults/questionnaires/partner-intake.md
+core/starter/defaults/symbols/inbox.json
+core/starter/defaults/symbols/journal.json
+core/starter/defaults/templates/partner.json
+core/starter/defaults/templates/worker.json
+core/starter/defaults/workspace.json
+core/starter/launch.mjs
+core/starter/workspace.mjs

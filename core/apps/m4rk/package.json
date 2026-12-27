@@ -1,0 +1,25 @@
+{
+  "name": "m4rk",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "description": "m4rk — a lean, AI-native whiteboard that speaks files to agents",
+  "scripts": {
+    "dev": "vite --port 8472",
+    "build": "node ../../scripts/copy-fonts.mjs && vite build",
+    "preview": "vite preview --port 8472"
+  },
+  "dependencies": {
+    "@excalidraw/common": "workspace:*",
+    "@excalidraw/element": "workspace:*",
+    "@excalidraw/excalidraw": "workspace:*",
+    "react": "19.0.0",
+    "react-dom": "19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "3.1.0",
+    "sass": "1.51.0",
+    "typescript": "5.9.3",
+    "vite": "5.4.21"
+  }
+}

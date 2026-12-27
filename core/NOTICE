@@ -1,0 +1,15 @@
+m4rk
+Created by Chris Russell. Supported by the h1ve.
+
+m4rk is a modified distribution of Excalidraw.
+
+Excalidraw — https://github.com/excalidraw/excalidraw — MIT License,
+Copyright (c) 2020 Excalidraw. See LICENSE.
+
+Modifications: renamed to m4rk, thin application shell, removed upstream web app and
+its SaaS integrations, added a local board store, agent CLI/API, local-model AI dock,
+website capture, integration planning, collaboration tools, and m4rk branding.
+
+The original Excalidraw license and copyright are preserved in LICENSE.
+See licenses/FONT-NOTICES.txt and licenses/THIRD-PARTY-NOTICES.txt for
+individual upstream credits and terms, including CC0 fractional indexing.

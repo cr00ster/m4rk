@@ -1,0 +1,378 @@
+#!/usr/bin/env node
+// m4rk — the agent CLI. Talks to the local bridge over HTTP; no dependencies.
+import { spawn } from "node:child_process";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const BASE = (process.env.M4RK_URL || "http://127.0.0.1:8471").replace(/\/+$/, "");
+const APP = (process.env.M4RK_APP_URL || "http://127.0.0.1:8471").replace(/\/+$/, "");
+const BOARDS = process.env.M4RK_BOARDS || fileURLToPath(new URL("../../boards",import.meta.url));
+const SERVER = fileURLToPath(new URL("../bridge/server.mjs", import.meta.url));
+
+class CliError extends Error {}
+
+const enc = (id) => encodeURIComponent(String(id));
+
+async function api(pathname, { method = "GET", body, text = false } = {}) {
+  let response;
+  try {
+    response = await fetch(`${BASE}${pathname}`, {
+      method,
+      ...(body !== undefined
+        ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }
+        : {}),
+    });
+  } catch {
+    throw new CliError("bridge not running: m4rk serve");
+  }
+  const raw = await response.text();
+  if (text) {
+    if (!response.ok) throw new CliError(errorFrom(raw, response.status));
+    return raw;
+  }
+  let data;
+  try {
+    data = raw ? JSON.parse(raw) : {};
+  } catch {
+    data = { error: raw.trim() || `HTTP ${response.status}` };
+  }
+  if (!response.ok) throw new CliError(errorFrom(data, response.status));
+  return data;
+}
+
+function errorFrom(body, status) {
+  if (body && typeof body === "object") return body.error || body.message || `HTTP ${status}`;
+  return String(body || "").trim() || `HTTP ${status}`;
+}
+
+function parseArgs(args, valueFlags = new Set()) {
+  const flags = {};
+  const positional = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg.startsWith("--")) {
+      const eq = arg.indexOf("=");
+      if (eq > 1) {
+        flags[arg.slice(2, eq)] = arg.slice(eq + 1);
+        continue;
+      }
+      const key = arg.slice(2);
+      if (valueFlags.has(key)) {
+        const value = args[i + 1];
+        if (value === undefined || value.startsWith("--")) throw new CliError(`--${key} needs a value`);
+        flags[key] = value;
+        i += 1;
+      } else {
+        flags[key] = true;
+      }
+    } else {
+      positional.push(arg);
+    }
+  }
+  return { flags, positional };
+}
+
+function requireId(positional, usage) {
+  const id = positional[0];
+  if (!id) throw new CliError(usage);
+  return id;
+}
+
+async function readStdin() {
+  if (process.stdin.isTTY) process.stderr.write("m4rk: reading flow JSON from stdin…\n");
+  return new Promise((resolve, reject) => {
+    let data = "";
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", (chunk) => {
+      data += chunk;
+    });
+    process.stdin.on("end", () => resolve(data));
+    process.stdin.on("error", reject);
+  });
+}
+
+async function readFlowSource(flags, positional) {
+  if (flags.file && flags.file !== "-") {
+    const file = path.resolve(String(flags.file));
+    let raw;
+    try {
+      raw = await fs.readFile(file, "utf8");
+    } catch (err) {
+      throw new CliError(`cannot read ${file}: ${err.code || err.message}`);
+    }
+    return { raw, source: file };
+  }
+  return { raw: await readStdin(), source: "stdin" };
+}
+
+const COMMANDS = {};
+
+COMMANDS.help = {
+  usage: "m4rk help",
+  run() {
+    process.stdout.write(
+      [
+        "m4rk — boards are files; agents can read and write them.",
+        "",
+        "  m4rk health                     bridge status",
+        "  m4rk list [--json]              boards, newest first",
+        '  m4rk new "DCO cutover"          create a board, print its id',
+        "  m4rk read <id> [--json]         markdown digest (or the scene with --json)",
+        '  m4rk note <id> <text...>        add a sticky note',
+        "  m4rk flow <id> [--file f]       draw nodes/edges (JSON from file or stdin)",
+        '  m4rk ask <id> <question...>     ask the local model about the board',
+        "  m4rk markup <url> [--board id]  capture a page, annotate it, optionally draw",
+        "  m4rk path <id>                  absolute paths of the board files",
+        "  m4rk render <id> --file x.png   attach a PNG render to the board",
+        "  m4rk delete <id>                delete a board (scene, digest, render)",
+        "  m4rk open <id>                  open the board in the browser",
+        "  m4rk serve [--port N]           run the bridge",
+        "",
+        `  bridge: ${BASE}  ·  boards: ${BOARDS}`,
+        "",
+      ].join("\n"),
+    );
+  },
+};
+
+COMMANDS.health = {
+  usage: "m4rk health",
+  async run() {
+    const data = await api("/api/health");
+    process.stdout.write(`${JSON.stringify(data, null, 2)}\n`);
+  },
+};
+
+COMMANDS.list = {
+  usage: "m4rk list [--json]",
+  async run(args) {
+    const { flags } = parseArgs(args);
+    const { boards } = await api("/api/boards");
+    const list = Array.isArray(boards) ? boards : [];
+    if (flags.json) {
+      process.stdout.write(`${JSON.stringify(list, null, 2)}\n`);
+      return;
+    }
+    if (!list.length) {
+      process.stdout.write('no boards yet — m4rk new "a title"\n');
+      return;
+    }
+    const rows = list.map((board) => [
+      board.id,
+      String(board.updated || "").slice(0, 16).replace("T", " "),
+      String(board.elements ?? 0),
+      board.title || "",
+    ]);
+    const headers = ["id", "updated", "els", "title"];
+    const widths = headers.map((header, i) => Math.max(header.length, ...rows.map((row) => row[i].length)));
+    const line = (cells) =>
+      cells
+        .map((cell, i) => (i === cells.length - 1 ? cell : cell.padEnd(widths[i])))
+        .join("  ")
+        .trimEnd();
+    process.stdout.write(`${line(headers)}\n`);
+    for (const row of rows) process.stdout.write(`${line(row)}\n`);
+  },
+};
+
+COMMANDS.new = {
+  usage: 'm4rk new "title"',
+  async run(args) {
+    const { positional } = parseArgs(args);
+    const title = positional.join(" ").trim() || "untitled";
+    const { board } = await api("/api/boards", { method: "POST", body: { title } });
+    process.stdout.write(`${board.id}\n`);
+  },
+};
+
+COMMANDS.read = {
+  usage: "m4rk read <id> [--json]",
+  async run(args) {
+    const { flags, positional } = parseArgs(args);
+    const id = requireId(positional, this.usage);
+    if (flags.json) {
+      const { scene } = await api(`/api/boards/${enc(id)}`);
+      process.stdout.write(`${JSON.stringify(scene, null, 2)}\n`);
+      return;
+    }
+    const markdown = await api(`/api/boards/${enc(id)}/digest`, { text: true });
+    process.stdout.write(markdown.endsWith("\n") ? markdown : `${markdown}\n`);
+  },
+};
+
+COMMANDS.note = {
+  usage: "m4rk note <id> <text...>",
+  async run(args) {
+    const { positional } = parseArgs(args);
+    const id = requireId(positional, this.usage);
+    const text = positional.slice(1).join(" ").trim();
+    if (!text) throw new CliError(this.usage);
+    const result = await api(`/api/boards/${enc(id)}/note`, { method: "POST", body: { text } });
+    process.stdout.write(`added ${result.added} element${result.added === 1 ? "" : "s"} to ${result.board?.id || id}\n`);
+  },
+};
+
+COMMANDS.flow = {
+  usage: "m4rk flow <id> [--file f]",
+  async run(args) {
+    const { flags, positional } = parseArgs(args, new Set(["file"]));
+    const id = requireId(positional, this.usage);
+    const { raw, source } = await readFlowSource(flags, positional);
+    let spec;
+    try {
+      spec = JSON.parse(raw);
+    } catch (err) {
+      throw new CliError(`flow JSON from ${source} is invalid: ${err.message}`);
+    }
+    if (!spec || typeof spec !== "object" || !Array.isArray(spec.nodes)) {
+      throw new CliError(`flow JSON from ${source} needs a nodes array`);
+    }
+    const result = await api(`/api/boards/${enc(id)}/flow`, { method: "POST", body: spec });
+    process.stdout.write(`added ${result.added} element${result.added === 1 ? "" : "s"} to ${result.board?.id || id}\n`);
+  },
+};
+
+COMMANDS.ask = {
+  usage: "m4rk ask <id> <question...>",
+  async run(args) {
+    const { positional } = parseArgs(args);
+    const id = requireId(positional, this.usage);
+    const prompt = positional.slice(1).join(" ").trim();
+    if (!prompt) throw new CliError(this.usage);
+    const result = await api("/api/ai", { method: "POST", body: { task: "ask", boardId: id, prompt } });
+    if (!result.ok) throw new CliError(result.error || "AI request failed");
+    process.stdout.write(`${String(result.text || "").trim()}\n`);
+  },
+};
+
+COMMANDS.markup = {
+  usage: "m4rk markup <url> [--board id]",
+  async run(args) {
+    const { flags, positional } = parseArgs(args, new Set(["board"]));
+    const url = positional[0];
+    if (!url) throw new CliError(this.usage);
+    const result = await api("/api/markup", { method: "POST", body: { url } });
+    if (!result.ok) throw new CliError(result.error || "markup failed");
+    process.stdout.write(`# ${result.title || url}\n${result.url || url}\n\n`);
+    process.stdout.write(`${String(result.text || "").trim()}\n`);
+    if (result.image) process.stdout.write("\nscreenshot: captured\n");
+    if (flags.board) {
+      if (!result.spec) {
+        process.stderr.write("m4rk: no annotation to draw (model returned none)\n");
+      } else {
+        const appended = await api(`/api/boards/${enc(flags.board)}/append`, {
+          method: "POST",
+          body: { spec: result.spec },
+        });
+        process.stdout.write(`\ndrew ${appended.added} annotation element${appended.added === 1 ? "" : "s"} on ${appended.board?.id || flags.board}\n`);
+      }
+    }
+  },
+};
+
+COMMANDS.delete = {
+  usage: "m4rk delete <id>",
+  async run(args) {
+    const [positional] = parseArgs(args).positional;
+    const id = requireId(positional, this.usage);
+    await api(`/api/boards/${encodeURIComponent(id)}`, { method: "DELETE" });
+    process.stdout.write(`deleted ${id}\n`);
+  },
+};
+
+COMMANDS.render = {
+  usage: "m4rk render <id> --file render.png",
+  async run(args) {
+    const { positional, flags } = parseArgs(args, new Set(["file"]));
+    const id = requireId(positional[0], this.usage);
+    if (!flags.file) throw new CliError(this.usage);
+    const raw = await fs.readFile(flags.file);
+    const dataURL = `data:image/png;base64,${raw.toString("base64")}`;
+    await api(`/api/boards/${encodeURIComponent(id)}/render`, {
+      method: "POST",
+      body: JSON.stringify({ dataURL }),
+    });
+    process.stdout.write(`render attached to ${id}\n`);
+  },
+};
+
+COMMANDS.path = {
+  usage: "m4rk path <id>",
+  async run(args) {
+    const { positional } = parseArgs(args);
+    const id = requireId(positional, this.usage);
+    const scene = path.join(BOARDS, `${id}.m4rk`);
+    try {
+      await fs.access(scene);
+    } catch {
+      throw new CliError(`board not found: ${id}`);
+    }
+    process.stdout.write(`${scene}\n${path.join(BOARDS, `${id}.md`)}\n${path.join(BOARDS, `${id}.png`)}\n`);
+  },
+};
+
+COMMANDS.open = {
+  usage: "m4rk open <id>",
+  async run(args) {
+    const { positional } = parseArgs(args);
+    const id = requireId(positional, this.usage);
+    const url = `${APP}/?board=${enc(id)}`;
+    const command = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open";
+    const commandArgs = process.platform === "win32" ? ["/c", "start", "", url] : [url];
+    const child = spawn(command, commandArgs, { detached: true, stdio: "ignore" });
+    child.on("error", () => {
+      process.stderr.write(`m4rk: could not open a browser — ${url}\n`);
+      process.exit(1);
+    });
+    child.unref();
+    process.stdout.write(`${url}\n`);
+  },
+};
+
+COMMANDS.serve = {
+  usage: "m4rk serve [--port N]",
+  async run(args) {
+    const { flags } = parseArgs(args, new Set(["port"]));
+    try {
+      await fs.access(SERVER);
+    } catch {
+      throw new CliError(`bridge entry not found: ${SERVER}`);
+    }
+    const env = { ...process.env };
+    if (flags.port !== undefined) env.M4RK_PORT = String(flags.port);
+    const child = spawn(process.execPath, [SERVER], { stdio: "inherit", env });
+    const forward = (signal) => {
+      try {
+        child.kill(signal);
+      } catch {
+        /* already gone */
+      }
+    };
+    process.on("SIGINT", () => forward("SIGINT"));
+    process.on("SIGTERM", () => forward("SIGTERM"));
+    child.on("error", (err) => {
+      process.stderr.write(`m4rk: could not start the bridge: ${err.message}\n`);
+      process.exit(1);
+    });
+    child.on("exit", (code) => process.exit(code ?? 0));
+  },
+};
+
+async function main(argv) {
+  const [command, ...args] = argv;
+  if (!command || command === "help" || command === "--help" || command === "-h") {
+    COMMANDS.help.run();
+    return;
+  }
+  const handler = COMMANDS[command];
+  if (!handler) throw new CliError(`unknown command: ${command} (try m4rk help)`);
+  await handler.run(args);
+}
+
+main(process.argv.slice(2)).catch((err) => {
+  const message = err instanceof CliError ? err.message : err?.stack || err?.message || String(err);
+  process.stderr.write(`m4rk: ${message}\n`);
+  process.exit(1);
+});

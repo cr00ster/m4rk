@@ -1,0 +1,41 @@
+{
+  "title": "Background job",
+  "nodes": [
+    {
+      "id": "api",
+      "label": "Request API",
+      "symbol": "api"
+    },
+    {
+      "id": "q",
+      "label": "Job queue",
+      "symbol": "queue"
+    },
+    {
+      "id": "w",
+      "label": "Worker",
+      "symbol": "service"
+    },
+    {
+      "id": "db",
+      "label": "Result store",
+      "symbol": "database"
+    }
+  ],
+  "edges": [
+    {
+      "from": "api",
+      "to": "q",
+      "style": "async"
+    },
+    {
+      "from": "q",
+      "to": "w",
+      "style": "async"
+    },
+    {
+      "from": "w",
+      "to": "db"
+    }
+  ]
+}

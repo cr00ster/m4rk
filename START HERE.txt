@@ -1,0 +1,77 @@
+m4rk   /   Your own whiteboard
+=============================
+Created by Chris Russell. Supported by the h1ve.
+Built on Excalidraw.
+
+Unzip the entire folder into a writable location. Keep the folder together.
+The Source edition requires a build first. See README.md if present.
+
+1. Open the launcher for your computer.
+   Mac       Start m4rk.command
+   Windows   Start m4rk.cmd
+   Linux     Start m4rk.sh (allow execution in file properties if needed)
+
+   Use only a trusted copy and follow your device's software policy. Launchers
+   are scripts, without a code-signing certificate. If blocked, ask your IT team.
+   A recent Node.js installation works offline. Without Node the first launch
+   downloads Node 24.24.0 from nodejs.org and checks its pinned SHA-256 before
+   extraction. No global installation or administrator rights are required.
+   Linux needs curl, tar, xz and sha256sum. Windows uses PowerShell.
+
+2. Leave the startup window open. Visit http://127.0.0.1:8471 if the browser
+   does not open. Close the window or press Ctrl+C after the board says saved.
+   Reopen this same launcher next time. Choose Boards to load previous work.
+
+3. Choose a name, logo and accent. Save & draw keeps AI off on a fresh copy.
+   Save & set up AI opens the connection screen. Pick your own provider, test
+   the connection, then save. You can change this from AI settings later.
+
+4. Workspace opens setup again. The Library tab inserts diagrams into the
+   active board and offers an editable questionnaire. Use Symbols to insert
+   named components. AI → Meeting & architecture tools → Integration plan
+   builds a private draft. Review assumptions before exporting Markdown or JSON.
+
+Make it yours
+-------------
+Edit custom/ after first start. Reload the browser after editing files.
+Workspace saves brand, selected profile and preferences in workspace.json.
+Use plain Markdown files (.md) in profiles, prompts, planning and questionnaires.
+Choose a file in Workspace to load it into an editable field. The profile limit
+is 16,000 characters. Prompt and planning preferences allow 3,000 each.
+Use approved summaries. Keep credentials out of profiles, prompts and boards.
+Only check Include workspace context when you want that profile and preferences
+sent to the displayed provider with your next request. Planning rules apply to
+Integration plan. Board content and the prompt are sent when you use AI.
+
+Copy and rename a template JSON file to add a diagram. Use unique node IDs,
+valid edges, one owner per lane and no coordinates. Keep to 40 nodes / 80 edges.
+Files in symbols pair your own label with a built-in symbol. For example
+{ "label": "Audit storage", "symbol": "storage" }
+Other examples include api, database, queue, web, identity, server and ledger.
+Place custom drawing shapes through Symbols → Open library.
+
+Private by default
+------------------
+boards/ holds shared-format .m4rk files, digests and previews.
+local/ holds the optional runtime and AI settings, including any provider key
+as plain text. Restrict access to your account. Keep this folder off shared
+drives. custom/ may contain company information. Do not reshare a used folder.
+Send the original clean ZIP, or share a reviewed individual board instead.
+
+Each copy listens on this computer only. Use separate ports in custom/network.json
+for multiple copies, then restart. Invite can link tabs on this computer. For
+live collaboration across computers, configure the same trusted wss:// relay
+host in network.json on both copies, restart, then paste the room link into
+Invite → Join on the other copy. Treat the full link as private. A relay service
+is not included in the running app. No team server is contacted by default.
+Browser library items and favorites are local to the site and browser.
+
+Updates
+-------
+Stop m4rk. Back up boards/, custom/ and local/ privately. Unzip an update in a
+new folder. Move copies of those three folders into it before starting. Keep
+the new core and launchers. If the runtime needs updating, keep local/ai.json
+and leave the old runtime behind. Never overwrite your only copy of a board.
+The optional web screenshot feature requires a separate Playwright installation.
+Choose the main menu → About m4rk for credits. The same notices are in
+core/LICENSE, core/NOTICE and core/licenses/.

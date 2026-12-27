@@ -1,0 +1,78 @@
+{
+  "title": "Partner request & receipt",
+  "layout": "TB",
+  "lanes": [
+    {
+      "id": "client",
+      "label": "Client"
+    },
+    {
+      "id": "app",
+      "label": "Our platform"
+    },
+    {
+      "id": "provider",
+      "label": "Partner"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "label": "Send request",
+      "lane": "client",
+      "symbol": "web"
+    },
+    {
+      "id": "record",
+      "label": "Record intent",
+      "lane": "app",
+      "symbol": "database"
+    },
+    {
+      "id": "submit",
+      "label": "Partner API",
+      "subtitle": "Access unconfirmed",
+      "lane": "provider",
+      "symbol": "api"
+    },
+    {
+      "id": "reply",
+      "label": "Return receipt",
+      "lane": "provider"
+    },
+    {
+      "id": "pending",
+      "label": "Mark pending",
+      "lane": "app"
+    },
+    {
+      "id": "show",
+      "label": "Show progress",
+      "lane": "client"
+    }
+  ],
+  "edges": [
+    {
+      "from": "start",
+      "to": "record"
+    },
+    {
+      "from": "record",
+      "to": "submit",
+      "label": "HTTPS"
+    },
+    {
+      "from": "submit",
+      "to": "reply"
+    },
+    {
+      "from": "reply",
+      "to": "pending",
+      "label": "Receipt"
+    },
+    {
+      "from": "pending",
+      "to": "show"
+    }
+  ]
+}
